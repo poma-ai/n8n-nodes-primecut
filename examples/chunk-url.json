@@ -6,43 +6,62 @@
       "name": "When clicking 'Execute workflow'",
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
-      "position": [0, 0]
+      "position": [
+        0,
+        0
+      ]
     },
     {
       "parameters": {
         "resource": "document",
         "operation": "chunk",
         "source": "url",
-        "url": "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf",
+        "url": "https://arxiv.org/pdf/1706.03762v7",
         "wait": true,
         "timeout": 600,
         "returnKind": "chunksets",
         "simplify": true,
         "chunkOptions": {
-          "canonicalUrl": "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf"
+          "canonicalUrl": "https://arxiv.org/pdf/1706.03762v7"
         }
       },
       "name": "Chunk document",
       "type": "@poma-ai/n8n-nodes-primecut.primeCut",
       "typeVersion": 1,
-      "position": [240, 0]
+      "position": [
+        260,
+        0
+      ]
     },
     {
       "parameters": {
-        "content": "## Chunk a document by URL\n\n1. Add your **PrimeCut API** credential to the PrimeCut node.\n2. Replace the URL with a document PrimeCut can fetch.\n3. Execute. The node waits for the job and returns one item per chunkset: `text` plus `page`, `heading`, `fileName`, `chunksetIndex` and `canonicalUrl`, ready for a vector store loader.",
-        "height": 220,
-        "width": 420
+        "content": "## Chunk a document by URL\n\n1. Add your **PrimeCut API** credential to the PrimeCut node.\n2. The URL points at a 15-page paper (\"Attention Is All You Need\"). Replace it with any document PrimeCut can fetch: PDF, Office files, images, spreadsheets and more.\n3. Execute. The node submits the job, waits for it and returns **one item per chunkset**: `text` plus `page`, `heading`, `fileName`, `chunksetIndex` and `canonicalUrl`. A new document of this size takes a few minutes; a repeat run returns in seconds.\n\nA chunkset is a complete path through the document, from the title down to one passage, so every item reads on its own and is ready for a vector store. Switch **Return** to Chunks to see the individual pieces with their depth in the document tree.",
+        "height": 320,
+        "width": 560
       },
       "name": "Sticky Note",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [0, -260]
+      "position": [
+        -40,
+        -380
+      ]
     }
   ],
   "connections": {
     "When clicking 'Execute workflow'": {
-      "main": [[{ "node": "Chunk document", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Chunk document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
-  "settings": { "executionOrder": "v1" }
+  "settings": {
+    "executionOrder": "v1"
+  }
 }

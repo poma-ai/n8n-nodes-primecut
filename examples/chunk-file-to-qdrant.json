@@ -1,5 +1,5 @@
 {
-  "name": "PrimeCut: chunk a file and insert the chunksets into Qdrant",
+  "name": "PrimeCut: chunk a file into Qdrant and chat with it",
   "nodes": [
     {
       "parameters": {},
@@ -13,7 +13,7 @@
     },
     {
       "parameters": {
-        "url": "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf",
+        "url": "https://arxiv.org/pdf/1706.03762v7",
         "options": {
           "response": {
             "response": {
@@ -41,7 +41,7 @@
         "returnKind": "chunksets",
         "simplify": true,
         "chunkOptions": {
-          "canonicalUrl": "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf"
+          "canonicalUrl": "https://arxiv.org/pdf/1706.03762v7"
         }
       },
       "name": "Chunk document",
@@ -58,28 +58,28 @@
         "qdrantCollection": {
           "__rl": true,
           "mode": "id",
-          "value": "primecut-demo"
+          "value": "primecut-chunksets"
         },
         "options": {}
       },
       "name": "Qdrant Vector Store",
       "type": "@n8n/n8n-nodes-langchain.vectorStoreQdrant",
-      "typeVersion": 1,
+      "typeVersion": 1.3,
       "position": [
-        740,
+        760,
         0
       ]
     },
     {
       "parameters": {
-        "options": {}
+        "modelName": "models/gemini-embedding-001"
       },
-      "name": "Embeddings OpenAI",
-      "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
-      "typeVersion": 1.2,
+      "name": "Embeddings Google Gemini",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
       "position": [
-        660,
-        220
+        720,
+        200
       ]
     },
     {
@@ -90,14 +90,6 @@
         "options": {
           "metadata": {
             "metadataValues": [
-              {
-                "name": "page",
-                "value": "={{ $json.page }}"
-              },
-              {
-                "name": "heading",
-                "value": "={{ $json.heading }}"
-              },
               {
                 "name": "fileName",
                 "value": "={{ $json.fileName }}"
@@ -118,8 +110,8 @@
       "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
       "typeVersion": 1.1,
       "position": [
-        880,
-        220
+        920,
+        200
       ]
     },
     {
@@ -131,22 +123,123 @@
       "type": "@n8n/n8n-nodes-langchain.textSplitterCharacterTextSplitter",
       "typeVersion": 1,
       "position": [
-        880,
-        420
+        1000,
+        380
       ]
     },
     {
       "parameters": {
-        "content": "## Chunk a file, insert chunksets into Qdrant\n\n1. Credentials: **PrimeCut API** on the PrimeCut node, **Qdrant** and **OpenAI** on their nodes. For a local Qdrant, `docker compose up` in this package starts one next to n8n: credential URL `http://qdrant:6333`, no API key. Any embeddings node works in place of OpenAI (for example Embeddings Ollama with `bge-m3` for a fully local setup).\n2. The Default Data Loader is set to **Load Specific Data** with `{{ $json.text }}` and **Custom** text splitting; the Character Text Splitter below it uses a chunk size of 100000 so PrimeCut's chunksets are **not split again**. Keep these settings: n8n's default loader re-chunks at 1000 characters and drops the metadata.\n3. The loader's Metadata maps `page`, `heading`, `fileName`, `chunksetIndex` and `canonicalUrl` from each item so agents can cite sources.",
-        "height": 340,
-        "width": 520
+        "options": {}
+      },
+      "name": "When chat message received",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        780
+      ]
+    },
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "You answer questions about the documents stored in the vector store. Search it before answering. If the first search does not answer the question, search at most once more with different words, then answer from what you found and say plainly when the documents do not cover it. Name the document and, where the passage shows one, the section each point comes from: passages begin with the document title and the headings above them.",
+          "maxIterations": 4
+        }
+      },
+      "name": "AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        360,
+        780
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "name": "Google Gemini Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        300,
+        980
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolDescription": "Search the passages (chunksets) that PrimeCut produced from the ingested documents. The input is a search query. Each result is one passage that begins with the document title and the headings above it, plus metadata with fileName and canonicalUrl.",
+        "qdrantCollection": {
+          "__rl": true,
+          "mode": "id",
+          "value": "primecut-chunksets"
+        },
+        "topK": 5,
+        "options": {}
+      },
+      "name": "Qdrant search tool",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreQdrant",
+      "typeVersion": 1.3,
+      "position": [
+        540,
+        980
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-embedding-001"
+      },
+      "name": "Embeddings Google Gemini (query)",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        620,
+        1160
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## PrimeCut, Qdrant and a chat agent, end to end\n\nPrimeCut is the chunker in a RAG pipeline you run yourself: it turns a file into chunksets, Qdrant stores them, an AI Agent answers from them.\n\n### Credentials\n- **PrimeCut API** on the PrimeCut node.\n- **Qdrant** on both Qdrant nodes. For a local Qdrant, `docker compose up` in this package starts one next to n8n: URL `http://qdrant:6333`, no API key.\n- **Google Gemini** on both embeddings nodes and the chat model. One Google AI Studio key covers all three. Any embeddings node and chat model work in their place; keep the same embeddings model on both Qdrant nodes.\n\n### Run it\n1. **Execute workflow** once to ingest the paper.\n2. **Open chat** and ask, for example: *What is multi-head attention and why does the paper use it?*",
+        "height": 480,
+        "width": 460
       },
       "name": "Sticky Note",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        0,
-        -340
+        -580,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 1. Ingest: file to chunksets to Qdrant\nThe Default Data Loader passes each chunkset's `text` through unsplit (Text Splitting **Custom**, chunk size 100000) and maps `fileName`, `chunksetIndex` and `canonicalUrl` into the payload. Result: one Qdrant point per chunkset. Inserts append, so run this once per document.",
+        "height": 740,
+        "width": 1300,
+        "color": 4
+      },
+      "name": "Sticky Note1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Chat: the agent searches the chunksets\nThe Qdrant node is attached as a tool on the same collection, with the same embeddings model. The agent searches once or twice, then answers and names the section each point comes from: a chunkset begins with its document title and the headings above the passage. When the documents do not cover a question it says so.",
+        "height": 740,
+        "width": 1300,
+        "color": 5
+      },
+      "name": "Sticky Note2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        580
       ]
     }
   ],
@@ -184,7 +277,7 @@
         ]
       ]
     },
-    "Embeddings OpenAI": {
+    "Embeddings Google Gemini": {
       "ai_embedding": [
         [
           {
@@ -212,6 +305,50 @@
           {
             "node": "Default Data Loader",
             "type": "ai_textSplitter",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Qdrant search tool": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Google Gemini (query)": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Qdrant search tool",
+            "type": "ai_embedding",
             "index": 0
           }
         ]

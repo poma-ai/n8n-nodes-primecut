@@ -13,7 +13,7 @@ export class PrimeCutApi implements ICredentialType {
 
 	displayName = 'PrimeCut API';
 
-	documentationUrl = 'https://github.com/poma-ai/n8n-nodes-primecut#credentials';
+	documentationUrl = 'https://www.poma-ai.com/docs/integrations/n8n#add-the-credential';
 
 	icon: Icon = { light: 'file:primecut.svg', dark: 'file:primecut.dark.svg' };
 

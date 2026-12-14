@@ -6,12 +6,12 @@
 	"resources": {
 		"credentialDocumentation": [
 			{
-				"url": "https://github.com/poma-ai/n8n-nodes-primecut#credentials"
+				"url": "https://www.poma-ai.com/docs/integrations/n8n#add-the-credential"
 			}
 		],
 		"primaryDocumentation": [
 			{
-				"url": "https://github.com/poma-ai/n8n-nodes-primecut#readme"
+				"url": "https://www.poma-ai.com/docs/integrations/n8n"
 			}
 		]
 	},

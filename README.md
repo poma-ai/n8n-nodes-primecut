@@ -2,6 +2,7 @@
 
 An [n8n](https://n8n.io) community node for [PrimeCut](https://poma-ai.com) by POMA AI. PrimeCut converts documents (PDF, Office files, images, spreadsheets and more) into **chunks** and **chunksets**: structure-aware pieces of text ready for embeddings and vector stores. Use it in place of n8n's default text splitter when you run your own vector store and retrieval.
 
+The step-by-step guide lives in the POMA AI docs: [PrimeCut for n8n](https://www.poma-ai.com/docs/integrations/n8n).
 
 ## Installation
 
@@ -49,7 +50,7 @@ With **Simplify** on (the default) and **Return** set to Chunksets, each item lo
 }
 ```
 
-`page` is the first page the chunkset's chunks come from (a document-level chunk reports page 0). `heading` is the nearest section title above the chunkset's leaf chunk (the document title for a set directly under the root). A chunkset is a root-to-leaf path through the document, so `firstChunk` is usually 0 and `lastChunk` identifies the set. `embedText` is PrimeCut's embedding variant of the text (usually the same words with whitespace normalised); embed `text` unless you want it. Image and table placeholders such as `[IMAGE:Dummy PDF file]` stay inline in `text`.
+`page` is the page of the first chunk on the chunkset's path that has one (a document-level chunk reports page 0). The path starts at the top of the document, so for a passage deep inside a long section this is the page where the section starts, not the page of the passage itself; set Return to Chunks for the exact page of every piece. `heading` is the text of the chunk directly above the chunkset's leaf chunk: the section title in a cleanly structured document, sometimes a sentence in a PDF whose structure nests paragraphs (the document title for a set directly under the root). A chunkset is a root-to-leaf path through the document, so `firstChunk` is usually 0 and `lastChunk` identifies the set. `embedText` is PrimeCut's embedding variant of the text (usually the same words with whitespace normalised); embed `text` unless you want it. Image and table placeholders such as `[IMAGE:Dummy PDF file]` stay inline in `text`.
 
 With Return set to Chunks each item carries `text`, `chunkIndex`, `parentChunkIndex`, `depth`, `page`, `lang`, plus the same `jobId`, `fileName`, `canonicalUrl` and `embedText` fields as above. `embedText` only appears when it differs from `text`. With Simplify off the raw chunkset or chunk objects are returned. A document that yields no chunks produces no items, so a downstream node simply does not run.
 
@@ -61,9 +62,11 @@ n8n's Default Data Loader re-splits text at 1000 characters by default and ignor
 
 - Default Data Loader: Type of Data **JSON**, Mode **Load Specific Data**, Data `{{ $json.text }}`, Text Splitting **Custom**
 - Character Text Splitter under it with a chunk size larger than any chunkset, for example 100000, so nothing is re-split
-- Metadata on the loader: `page`, `heading`, `fileName`, `chunksetIndex`, `canonicalUrl` mapped from `{{ $json.<field> }}`, plus `labels` when Include Metadata is on
+- Metadata on the loader: `fileName`, `chunksetIndex`, `canonicalUrl` mapped from `{{ $json.<field> }}`, plus `labels` when Include Metadata is on. `page` and `heading` map the same way; see Output above for what they hold
 
-With these settings Qdrant stores one point per chunkset, the whole chunkset text as `content` and the mapped fields in the payload. For a local Qdrant, `docker compose up` in this package starts one next to n8n (credential URL `http://qdrant:6333`, no API key, dashboard at http://127.0.0.1:6333/dashboard). The example uses OpenAI embeddings; any embeddings node works in its place, for example Embeddings Ollama with `bge-m3` for a setup with no external keys besides PrimeCut.
+With these settings Qdrant stores one point per chunkset, the whole chunkset text as `content` and the mapped fields in the payload. For a local Qdrant, `docker compose up` in this package starts one next to n8n (credential URL `http://qdrant:6333`, no API key, dashboard at http://127.0.0.1:6333/dashboard). The example uses Google Gemini for the embeddings and for the chat model, so one Google AI Studio key covers both. Any embeddings node and chat model work in their place, for example Embeddings Ollama with `bge-m3` for embeddings that stay on your machine. Qdrant sizes a collection's vectors on the first insert, so use a new collection name when you change the embeddings model.
+
+The second half of the example is the retrieval side: a Chat Trigger and an AI Agent with a second Qdrant Vector Store node attached as a tool (Operation Mode **Retrieve Documents (As Tool for AI Agent)**) on the same collection, with the same embeddings model. A chunkset begins with its document title and the headings above the passage, so the agent can name the section each point comes from. The system prompt limits the agent to two searches and tells it to say when the documents do not cover the question; Max Iterations 4 is the backstop against a loop.
 
 ### Chunk behaviour
 
@@ -98,8 +101,8 @@ Importable workflows live in [`examples/`](examples). In n8n, choose **Import fr
 
 | File | What it shows |
 |------|---------------|
-| [`chunk-url.json`](examples/chunk-url.json) | Chunk a document by URL, wait, get one item per chunkset |
-| [`chunk-file-to-qdrant.json`](examples/chunk-file-to-qdrant.json) | Download a file, chunk it from the binary field, insert the chunksets into Qdrant with the loader settings above |
+| [`chunk-url.json`](examples/chunk-url.json) | Chunk a 15-page paper by URL, wait, get one item per chunkset |
+| [`chunk-file-to-qdrant.json`](examples/chunk-file-to-qdrant.json) | End to end: download a file, chunk it from the binary field, insert the chunksets into Qdrant with the loader settings above, then ask a chat agent that searches the collection. Needs PrimeCut, Qdrant and Google Gemini credentials |
 
 ## Release
 
@@ -108,6 +111,7 @@ A version tag triggers `.github/workflows/publish.yml`, which checks that the ta
 ## Resources
 
 - [PrimeCut](https://poma-ai.com)
+- [PrimeCut for n8n guide](https://www.poma-ai.com/docs/integrations/n8n)
 - [POMA API reference](https://api.poma-ai.com/docs)
 - [n8n community nodes documentation](https://docs.n8n.io/integrations/community-nodes/)
 
