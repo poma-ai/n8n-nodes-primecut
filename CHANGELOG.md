@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.3 (unreleased)
+## 0.1.3 (2026-12-14)
 
 - Documentation links point to the POMA AI docs instead of the GitHub README: the docs link in the credential dialog opens the credential section of [PrimeCut for n8n](https://www.poma-ai.com/docs/integrations/n8n#add-the-credential), and the node's documentation link opens the page itself. The README links to the page too.
 - Example `chunk-file-to-qdrant.json` is now an end-to-end workflow: it ingests a 15-page paper (arXiv 1706.03762v7) into Qdrant, one point per chunkset, and adds a Chat Trigger with an AI Agent that searches the collection through a Qdrant tool. Embeddings and chat model are Google Gemini in place of OpenAI embeddings, the collection is `primecut-chunksets`, and the agent is limited to two searches with Max Iterations 4.
